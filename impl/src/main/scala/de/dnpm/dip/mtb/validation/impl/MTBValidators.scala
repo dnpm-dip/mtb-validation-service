@@ -569,32 +569,66 @@ trait MTBValidators extends Validators
   }
 
 
+  private val tpsScoreRange = ClosedInterval(0,100) 
+  private val cpsScoreRange = ClosedInterval(0,100) 
+
+  private def ProteinExpressionValidator(
+    codeSystem: CodeSystem[IHCReport.Protein]
+  )(
+    implicit patient: Patient
+  ): Validator[Issue,ProteinExpression] = {
+
+    // Implicit for resolvability in Coding-Validator
+    implicit val cs = codeSystem
+
+    proteinExpression => (
+      validate(proteinExpression.patient) at "Patient",
+      validate(proteinExpression.protein) at "Protein-Code",
+      valueIn(proteinExpression.tpsScore) must be (in (tpsScoreRange)) otherwise (Error(s"Wert nicht im Referenz-Bereich $tpsScoreRange")) at "TPS-Score",
+      valueIn(proteinExpression.cpsScore) must be (in (cpsScoreRange)) otherwise (Error(s"Wert nicht im Referenz-Bereich $cpsScoreRange")) at "CPS-Score"
+    )
+    .errorsOr(proteinExpression) on proteinExpression
+  }
+  
+  private def GeneralProteinExpressionValidator(
+    implicit patient: Patient
+  ): Validator[Issue,ProteinExpression] =
+    ProteinExpressionValidator(
+      IHCReport.Protein.codeSystem.filter(concept => IHCReport.Protein.baseProteins.contains(concept.code.value))
+    )
+
+  private def MSIMMRProteinExpressionValidator(
+    implicit patient: Patient
+  ): Validator[Issue,ProteinExpression] =
+    ProteinExpressionValidator(
+      IHCReport.Protein.codeSystem.filter(IHCReport.Protein.msiMmrProteinFilter)
+    )
+  
   implicit def ihcReportValidator(
     implicit
     patient: Patient,
     specimens: Reference.Resolver[TumorSpecimen]
-  ): Validator[Issue,IHCReport] = {
-
-    val tpsScoreRange = ClosedInterval(0,100) 
-    val cpsScoreRange = ClosedInterval(0,100) 
-
-    implicit val proteinExpressionValidator: Validator[Issue,ProteinExpression] =
-      proteinExpression => (
-        validate(proteinExpression.patient) at "Patient",
-        validate(proteinExpression.protein) at "Protein-/HGNC-Code",
-        valueIn(proteinExpression.tpsScore) must be (in (tpsScoreRange)) otherwise (Error(s"Wert nicht im Referenz-Bereich $tpsScoreRange")) at "TPS-Score",
-        valueIn(proteinExpression.cpsScore) must be (in (cpsScoreRange)) otherwise (Error(s"Wert nicht im Referenz-Bereich $cpsScoreRange")) at "CPS-Score"
-      )
-      .errorsOr(proteinExpression) on proteinExpression
-
+  ): Validator[Issue,IHCReport] =
     ihcReport => (
       validate(ihcReport.patient) at "Patient",
       validate(ihcReport.specimen) at "Tumor-Probe",
-      validateEach(ihcReport.results.proteinExpression.toList ++ ihcReport.results.msiMmr) on "Ergebnisse"
+      // Validate general ProteinExpression and MSI/MMR-Proteinxpressions differently, i.e. against the respective CodeSystem subsets
+      {
+        implicit val proteinExpressionValidator: Validator[Issue,ProteinExpression] = GeneralProteinExpressionValidator
+    
+        validateEach(ihcReport.results.proteinExpression) on "Ergebnisse"
+      },
+      {
+        implicit lazy val proteinExpressionValidator: Validator[Issue,ProteinExpression] = MSIMMRProteinExpressionValidator
+    
+        ihcReport.results.msiMmr.map(_.protein.code.value) must contain (allOf (IHCReport.Protein.msiMmrProteins)) otherwise (
+          Error(s"Es müssen alle MSI/MMR-Proteine {${IHCReport.Protein.msiMmrProteins.mkString(",")}} untersucht worden sein") at "MSI-MMR-Ergebnisse"
+        ) andThen (
+          _ => validateEach(ihcReport.results.msiMmr) on "MSI-MMR-Ergebnisse"
+        )
+      }
     )
     .errorsOr(ihcReport) on ihcReport
-
-  } 
 
 
   private def MTBRecommendationValidator[T <: Recommendation with MTBRecommendation: Path.Node](
