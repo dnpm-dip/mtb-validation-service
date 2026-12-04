@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.17](https://github.com/dnpm-dip/mtb-validation-service/compare/v1.1.16...v1.1.17) (2026-12-04)
+
+
+### Bug Fixes
+
+* Blacklist obsolete Response values ([#39](https://github.com/dnpm-dip/mtb-validation-service/issues/39)) ([f3f87b2](https://github.com/dnpm-dip/mtb-validation-service/commit/f3f87b270b759cbd80758c082477ea10a91e2e39))
+
 ## [1.1.16](https://github.com/dnpm-dip/mtb-validation-service/compare/v1.1.15...v1.1.16) (2026-11-24)
 
 
