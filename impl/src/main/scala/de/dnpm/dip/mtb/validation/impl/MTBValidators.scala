@@ -731,10 +731,15 @@ trait MTBValidators extends Validators
   }
 
 
-  protected val recistCodingValidator: Validator[Issue.Builder,Coding[RECIST.Value]] =
-    recist => recist.code.enumValue must not (be (RECIST.MR)) otherwise (
-      Error(s"Obsoleter Wert ${RECIST.MR}, fortan stattdessen mit ${RECIST.PR} kodieren.")
-    ) map (_ => recist)
+
+  val recistCodingValidator: Validator[Issue.Builder,Coding[RECIST.Value]] = {
+
+    val admissibleResponses = RECIST.values -- Set(RECIST.MR,RECIST.NA)
+
+    coding => coding.code.enumValue must be (in (admissibleResponses)) otherwise (
+      Error(s"Obsoleter Response-Wert ${coding.code.enumValue}, nur noch erlaubt: {${admissibleResponses.mkString(",")}}")
+    ) map (_ => coding)
+  }
 
   implicit def responseValidator(
     implicit patient: Patient
