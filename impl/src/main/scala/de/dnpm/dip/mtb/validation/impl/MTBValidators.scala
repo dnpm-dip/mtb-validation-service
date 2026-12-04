@@ -133,6 +133,9 @@ trait MTBValidators extends Validators
   implicit val claimResponseNode: Path.Node[ClaimResponse] =
     Path.Node("Kostenübernahme-Antwort")
 
+  implicit val responseNode: Path.Node[Response] =
+    Path.Node("Response")
+
 
   implicit val icd10gm: CodeSystemProvider[ICD10GM,cats.Id,Applicative[cats.Id]]
 
@@ -728,6 +731,22 @@ trait MTBValidators extends Validators
   }
 
 
+
+  val recistCodingValidator: Validator[Issue.Builder,Coding[RECIST.Value]] = {
+
+    val admissibleResponses = RECIST.values -- Set(RECIST.MR,RECIST.NA)
+
+    coding => coding.code.enumValue must be (in (admissibleResponses)) otherwise (
+      Error(s"Obsoleter Response-Wert ${coding.code.enumValue}, nur noch erlaubt: {${admissibleResponses.mkString(",")}}")
+    ) map (_ => coding)
+  }
+
+  implicit def responseValidator(
+    implicit patient: Patient
+  ): Validator[Issue,Response] =
+    ObservationValidator[Response](recistCodingValidator)
+
+
   val patientRecordValidator: Validator[Issue,MTBPatientRecord] = 
     PatientRecordValidator[MTBPatientRecord] combineWith {
       record =>
@@ -843,7 +862,8 @@ trait MTBValidators extends Validators
             },
             ifDefined(record.studyInclusions.map(_.flatMap(_.history.toList)))(validateEach(_))
           )
-          .errorsOr(record)
+          .errorsOr(record),
+          ifDefined(record.responses)(validateEach(_))
         )
         .errorsOr(record)
   }
