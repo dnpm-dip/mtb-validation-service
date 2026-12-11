@@ -79,6 +79,12 @@ trait MTBValidators extends Validators
   implicit val tumorMorphologyNode: Path.Node[TumorMorphology] =
     Path.Node("Tumor-Morphologie")
 
+  implicit val tumorGradingNode: Path.Node[TumorGrading] =
+    Path.Node("Tumor-Grading")
+
+  implicit val tumorStagingNode: Path.Node[TumorStaging] =
+    Path.Node("Tumor-Staging")
+
   implicit val histologyReportNode: Path.Node[HistologyReport] =
     Path.Node("Histologie-Bericht")
 
@@ -239,7 +245,18 @@ trait MTBValidators extends Validators
         }
       )
       .errorsOr(staging) on "Tumor-Staging" 
-  
+ 
+
+  implicit val tumorGradingValidator: Validator[Issue,TumorGrading] = {
+
+    implicit val whoGradingCsp: CodeSystemProvider[WHOGrading,cats.Id,Applicative[cats.Id]] =
+      new WHOGrading.Provider.Facade[cats.Id]
+
+    grading => (
+      validateEach(grading.codes) at "Kodierung"
+    )
+    .map(_ => grading)
+  }
 
   implicit def diagnosisValidator(
     implicit
@@ -253,8 +270,12 @@ trait MTBValidators extends Validators
         validate(diagnosis.code) at "Code",
         validate(diagnosis.topography) at "Topographie",
         ifDefined(diagnosis.germlineCodes.map(_.toList))(validateEach(_) at "Keimbahndiagnose-Codes"),
-        diagnosis.grading must be (defined) otherwise (MissingValue("Tumor-Grading")),
-        diagnosis.staging must be (defined) otherwise (MissingValue("Tumor-Staging")) andThen (_.get.history.validateEach),
+        diagnosis.grading must be (defined) otherwise (MissingValue("Tumor-Grading")) andThen (
+          _.get.history.toList.zipWithIndex.validateEach
+        ),
+        diagnosis.staging must be (defined) otherwise (MissingValue("Tumor-Staging")) andThen (
+          _.get.history.toList.zipWithIndex.validateEach
+        ),
         diagnosis.guidelineTreatmentStatus must be (defined) otherwise (MissingValue("Leitlinien-Behandlungsstatus")),
         dateOfDeathOrCensoring(patient) must not (be (before (diagnosis.recordedOn))) otherwise (
           Error("Die aus Erst-Diagnosedatum und Todes- bzw Zensierungsdatum ermittelte Zeit wäre negativ!") at "Overall-Survival"
