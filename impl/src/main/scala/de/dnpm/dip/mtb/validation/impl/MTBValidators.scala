@@ -244,7 +244,7 @@ trait MTBValidators extends Validators
             .errorsOr(tnm) on "TNM"
         }
       )
-      .errorsOr(staging) on "Tumor-Staging" 
+      .errorsOr(staging)
  
 
   implicit val tumorGradingValidator: Validator[Issue,TumorGrading] = {
