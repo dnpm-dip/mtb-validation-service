@@ -43,7 +43,10 @@ import de.dnpm.dip.service.validation.{
 }
 import de.dnpm.dip.mtb.model._
 import MTBRecommendation.SupportingFinding
-import MTBTherapy.StatusReason.Progression
+import MTBTherapy.StatusReason.{
+  PatientDeath,
+  Progression
+}
 import TumorCellContent.Method.{
   Bioinformatic,
   Histologic
@@ -193,7 +196,7 @@ trait MTBValidators extends Validators
           .getOrElse(LocalDate.now)
         )
 
-  private val progressionRecist =
+  private val progression =
     Set(
       Coding(RECIST.PD),
       Coding(RECIST.SD)
@@ -209,17 +212,14 @@ trait MTBValidators extends Validators
       .get(therapy.id)
       // 1. Look for date of latest response with recorded progression
       .collect {
-        case response if progressionRecist contains response.value => response.effectiveDate
+        case response if progression(response.value) => response.effectiveDate
       }
       // 2. Check whether therapy was stopped due to progression and take the end or recording date
       .orElse(
         therapy
           .statusReason
           .collect {
-            case MTBTherapy.StatusReason(Progression) =>
-              therapy.period
-                .flatMap(_.endOption)
-                .getOrElse(therapy.recordedOn)
+            case MTBTherapy.StatusReason(Progression) => therapy.period.flatMap(_.endOption).getOrElse(therapy.recordedOn)
           }
       )
       // 3. Use patient date of death as "progression" date
@@ -349,6 +349,12 @@ trait MTBValidators extends Validators
           status match {
             case NotDone | Stopped => therapy.statusReason must be (defined) otherwise (MissingValue("Status-Grund"))
             case _                 => None.validNel
+          },
+          therapy.statusReason.map(_.code.enumValue) match { 
+            case Some(PatientDeath) => patient.dateOfDeath must be (defined) otherwise (
+              Error("Todesdatum nicht definiert, obwohl als Therapie-Abbruchsgrund 'Tod' angegeben ist") at "Todesdatum"
+            )
+            case _ => None.validNel
           },
           ifDefined(therapy.period.map(_.start)){
             start =>
