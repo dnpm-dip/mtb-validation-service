@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.1.17](https://github.com/dnpm-dip/mtb-validation-service/compare/v1.1.16...v1.1.17) (2026-12-17)
+
+
+### Bug Fixes
+
+* Added validation of TumorGrading on MTBDiagnosis ([#41](https://github.com/dnpm-dip/mtb-validation-service/issues/41)) ([4f25877](https://github.com/dnpm-dip/mtb-validation-service/commit/4f258777c53dd153ae948c2926cc276efc5f6add))
+* Added validation that Patient.dateOfDeath be defined when Therapy.statusReason 'patient-death' is declared ([#42](https://github.com/dnpm-dip/mtb-validation-service/issues/42)) ([d9e8c93](https://github.com/dnpm-dip/mtb-validation-service/commit/d9e8c938341bbbef0d2ae110f06161e5c6ba9bf7))
+* Blacklist obsolete Response values ([#39](https://github.com/dnpm-dip/mtb-validation-service/issues/39)) ([f3f87b2](https://github.com/dnpm-dip/mtb-validation-service/commit/f3f87b270b759cbd80758c082477ea10a91e2e39))
+
 ## [1.1.16](https://github.com/dnpm-dip/mtb-validation-service/compare/v1.1.15...v1.1.16) (2026-11-24)
 
 
